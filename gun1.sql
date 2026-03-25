@@ -89,3 +89,226 @@ SELECT LOWER('BÜYÜK')
                                         --   2026         -  1990     
 SELECT UPPER(FirstName + ' ' + LastName), YEAR(GETDATE()) - YEAR(BirthDate) as age, YEAR(HireDate) - YEAR(BirthDate) as 'hireAge'  FROM Employees
 ORDER BY age
+
+SELECT SUBSTRING('Softtech',2,5)
+
+--T.ÜRKMEZ
+SELECT 
+  SUBSTRING(FirstName,1,1)+'.'+UPPER(LastName)
+FROM Employees
+
+-- Eðer gerekirse, scalar function'lar WHERE kriterinde deðer üretmek için kullanýlabilirler.
+SELECT *
+FROM Employees WHERE FirstName LIKE (SUBSTRING('Ali',1,1))+'%'
+
+--Aggregate Functions
+-- Northwind'de ortalama ürün fiyatýmýz nedir?
+SELECT 
+  AVG(UnitPrice)
+FROM Products
+
+--Tüm ürünlerin stok toplamý nedir?
+SELECT
+   SUM(UnitsInStock)
+FROM Products
+
+-- Þimdiye kadar kaç adet sipariþ aldýk?
+SELECT 
+ COUNT(*)
+FROM Orders
+--Ülkesi 'Spain' olan kaç müþterim?
+-- Ýspanya'da toplam kaç müþterimiz var?
+SELECT
+   COUNT(CustomerID)
+FROM Customers where Country = 'UK'
+
+-- Þöyle bir tablo istiyorum: Ülke adý yanýnda o ülkede kaç müþterimiz olduðu yazsýn.
+--Ülke		M.Sayisi
+--Spain		5
+--UK		7
+SELECT 
+  Country, COUNT(CustomerID) as MusteriSayisi
+FROM Customers
+GROUP BY Country
+ORDER BY MusteriSayisi DESC
+
+--Hangi numaralý sipariþte indirim dahil toplam ne kadar ödenmiþ?
+
+SELECT 
+  OrderId, ROUND(SUM(UnitPrice * Quantity * (1-Discount)),2)
+FROM [Order Details]
+GROUP BY OrderID
+
+-- 1000 $'dan fazla tutan sipariþleri görmek istiyorum.
+SELECT 
+  OrderId, ROUND(SUM(UnitPrice * Quantity * (1-Discount)),2)
+FROM [Order Details]
+GROUP BY OrderID
+HAVING ROUND(SUM(UnitPrice * Quantity * (1-Discount)),2) > 1000
+-- WHERE yantümcesi sadece TABLODA FÝZÝKSEL OLARAK BULUNAN VERÝYÝ Filtreler.
+-- Eðer, SUM,AVG,COUNT,MAX gibi aggrgate fonksiyonlarýn hessapladýðý bir deðeri filtreliyorsanýz
+-- Ýhtiyacýnýz olan kelime HAVING'dir.
+
+
+SELECT 
+  OrderId, SUM( UnitPrice * Quantity)
+FROM [Order Details]
+--WHERE UnitPrice>100
+GROUP BY OrderID
+HAVING SUM( UnitPrice * Quantity) > 1000
+
+--JOIN ile tablo birleþtirme:
+
+SELECT ProductName, CategoryName, 'https://www.google.com/search?q='+ProductName
+FROM Products JOIN Categories
+     ON Products.CategoryID = Categories.CategoryID
+
+
+SELECT Orders.OrderID,
+       Shippers.CompanyName as 'Kargo Firmasi',
+	   Employees.FirstName, Employees.LastName,
+	   Customers.CompanyName Musteri	   
+FROM Orders INNER JOIN Employees 
+     ON Orders.EmployeeID = Employees.EmployeeID
+	 JOIN Customers
+	 ON Orders.CustomerID = Customers.CustomerID
+	 JOIN Shippers
+	 ON Shippers.ShipperID = Orders.ShipVia
+
+
+	 SELECT Orders.OrderID,
+       Shippers.CompanyName as 'Kargo Firmasi',
+	   Employees.FirstName, Employees.LastName,
+	   Customers.CompanyName Musteri	   
+FROM Customers INNER JOIN Orders
+     ON Orders.CustomerID = Customers.CustomerID
+	 JOIN Employees
+	 ON Orders.EmployeeID = Employees.EmployeeID
+	 JOIN Shippers
+	 ON Shippers.ShipperID = Orders.ShipVia
+
+SELECT 
+  p.ProductName, p.UnitPrice, s.CompanyName, c.CategoryName
+FROM Products as p JOIN Categories as c
+  ON p.CategoryID = c.CategoryID
+JOIN Suppliers as s
+ON p.SupplierID = s.SupplierID
+
+
+--8 Tablolu JOIN
+
+SELECT
+  o.OrderID,
+  c.CompanyName,
+  e.FirstName + ' ' + e.LastName Employee,
+  s.CompanyName Shipper,
+  sp.CompanyName Supplier,
+  ca.CategoryName,
+  p.ProductName,
+  od.Quantity,
+  od.UnitPrice,
+  od.Quantity * od.UnitPrice Total
+FROM Orders o JOIN Customers c
+ON o.CustomerID = c.CustomerID
+JOIN Shippers s
+ON o.ShipVia = s.ShipperID
+JOIN Employees e
+ON o.EmployeeID = e.EmployeeID
+JOIN [Order Details] od
+ON od.OrderID = o.OrderID
+JOIN Products p
+ON p.ProductID = od.ProductID
+JOIN Categories ca
+ON ca.CategoryID = p.CategoryID
+JOIN Suppliers sp
+ON p.SupplierID = sp.SupplierID
+
+--Hangi ülkenin hangi þehrine toplam kaç dolarlýk satýþ yapmýþýz?
+SELECT
+ c.Country, c.City, SUM(od.Quantity * od.UnitPrice) ToplamSatis
+FROM Customers c JOIN Orders o
+   on c.CustomerID = o.CustomerID
+   JOIN [Order Details] od 
+   ON od.OrderID = o.OrderID
+GROUP BY c.Country, c.City
+ORDER BY Country ASC, City
+
+INSERT into Categories (CategoryName,Description) values ('Þerbetli Tatlý','Türkiye '' ye özgü þerbetli tatlýlar')
+
+SELECT * FROM Categories
+
+INSERT into Products (ProductName, UnitPrice) values ('Tulumba Tatlýsý',600)
+
+--Kategorisi belirtilmemiþ ürünleri getir
+SELECT 
+   CategoryName, ProductName
+FROM Categories RIGHT JOIN Products
+     ON Products.CategoryID = Categories.CategoryID
+WHERE CategoryName is NULL
+--Hem kategorisi olmayan ürünler hem de altýnda ürün olmayan kategoriler
+SELECT 
+   CategoryName, ProductName
+FROM Categories FULL OUTER JOIN Products
+     ON Products.CategoryID = Categories.CategoryID
+WHERE CategoryName is NULL or ProductName is NULL
+
+INSERT into Products (ProductName,CategoryID) values ('Yok',15)
+
+--Hangi çalýþan, hangi çalýþana rapor veriyor?
+
+SELECT 
+   Calisan.FirstName + ' ' + Calisan.LastName 'Çalýþan',
+   Mudur.FirstName + ' ' + Mudur.LastName 'Müdür'
+FROM Employees as Calisan LEFT JOIN Employees as Mudur
+on Calisan.ReportsTo = Mudur.EmployeeID
+
+SELECT 
+  FirstName, ReportsTo
+FROM Employees
+
+SELECT 
+   sub.Ad, main.Ad
+FROM SubCategories sub LEFT JOIN SubCategories main
+    ON sub.UstKategori = main.Id
+
+
+SELECT 
+   CategoryName, COUNT(ProductID)
+FROM Products RIGHT JOIN Categories
+ON Products.CategoryID = Categories.CategoryID
+GROUP BY CategoryName
+
+SELECT COUNT(CustomerID) FROM Customers
+SELECT COUNT(DISTINCT CustomerID) FROM Orders
+
+--Müþterilerin tamamýný ve eðer sipariþ vermiþlerse, toplam kaç sipariþ verdiklerini
+--görmek istiyorum
+--Alternatif 1:
+SET STATISTICS TIME ON
+SET STATISTICS IO ON
+SELECT CompanyName, COUNT(OrderID) as 'ToplamSiparis'
+FROM Customers LEFT OUTER JOIN Orders
+     on Customers.CustomerID = Orders.CustomerID
+GROUP BY CompanyName
+HAVING COUNT(OrderID) = 0
+--Alternatif 2:
+SELECT CompanyName, OrderID 
+FROM Customers LEFT OUTER JOIN Orders
+     on Customers.CustomerID = Orders.CustomerID
+WHERE OrderID is NULL
+--Alternatif 3:
+SELECT CustomerID, CompanyName
+from Customers as c WHERE CustomerID NOT IN 
+(SELECT DISTINCT CustomerID FROM Orders WHERE CustomerID=c.CustomerID)
+
+SET STATISTICS TIME Off
+SET STATISTICS IO OFF
+
+SELECT COUNT(*) FROM Orders
+SELECT COUNT(*) FROM [Order Details]
+
+SELECT * FROM Orders CROSS JOIN [Order Details]
+
+SELECT name
+FROM sys.columns
+WHERE object_id = OBJECT_ID('dbo.Orders'); -- Include schema name
